@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Asset Management Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--page:#d9d9d9;--tile:#fff;--ink:#252423;--mut:#605e5c;--bd:#e1dfdd;--side:#f6c90e}
+@media (prefers-color-scheme:dark){:root{--page:#111;--tile:#242424;--ink:#f2f2f2;--mut:#b5b5b5;--bd:#3a3a3a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:"Segoe UI",system-ui,Arial,sans-serif}
+.rep{display:grid;grid-template-columns:225px 1fr;max-width:1600px;margin:0 auto}
+.side{background:var(--side);color:#222;padding:18px 14px;border-radius:0 40px 0 0;display:flex;flex-direction:column;gap:10px}
+.brand{font-size:30px;font-weight:800;line-height:1}.brand i{font-style:normal;color:#1b8a3a}
+.tag{font-size:12px;font-weight:600;margin:0 0 6px}
+.sl{border:1px solid #b8960a;padding:6px 8px;background:rgba(255,255,255,.25)}
+.sl label{font-size:12px;font-weight:600;display:block;margin-bottom:3px}
+.sl select{width:100%;padding:5px;border:1px solid #999;background:#fff;color:#222;font-size:13px}
+.tabs{display:flex;flex-direction:column;gap:4px}
+.tabs button,.clr{padding:6px;border:1px solid #b8960a;background:#fff;color:#222;font-size:13px;cursor:pointer;text-align:left}
+.tabs button.on{background:#333;color:#fff;border-color:#333}
+.clr{text-align:center;font-weight:600}
+.stamp{margin-top:auto;font-size:11px;line-height:1.5;border-top:1px solid #b8960a;padding-top:8px}
+.main{padding:12px;display:grid;gap:10px;grid-template-rows:auto auto 1fr 1fr;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.k{background:linear-gradient(100deg,#f6c90e 45%,#4f6f24);border-left:5px solid #2f4a12;padding:8px 10px;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.25);position:relative;min-width:0}
+.k .v{font-size:24px;font-weight:700;line-height:1.15}.k .l{font-size:12px;font-weight:600;opacity:.8}
+.k .i{position:absolute;right:8px;top:6px;font-size:20px}.k small{font-size:11px;font-weight:600}
+.up{color:#0b5a22}.dn{color:#8c1b14}.k small.up,.k small.dn{background:rgba(255,255,255,.65);padding:0 4px}
+.flow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}
+.flow span{padding:3px 9px;background:var(--tile);border:1px solid var(--bd)}
+.flow span.hot{background:#c62828;color:#fff;border-color:#c62828}
+.row{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));min-height:0}
+.t{background:var(--tile);box-shadow:0 1px 4px rgba(0,0,0,.2);padding:8px 10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.t h2{margin:0 0 4px;font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+.t h2 span{color:var(--mut);font-weight:400}
+.c{position:relative;flex:1;min-height:180px}
+.mt{display:flex;gap:4px;margin-bottom:4px;flex-wrap:wrap}
+.mt button{border:1px solid #b8960a;background:#f6c90e;color:#222;font-size:11px;padding:3px 7px;cursor:pointer}
+.mt button.on{background:#333;color:#fff;border-color:#333}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-weight:600;padding:5px 3px;border-bottom:2px solid var(--bd);text-align:center}
+td{padding:4px 3px;text-align:center;color:#222}
+td.n{text-align:left;color:var(--ink);font-weight:600}
+tr.m{cursor:pointer}tr.sel td.n{background:#f6c90e;color:#222}
+.ia td{text-align:left;color:var(--ink);border-bottom:1px solid var(--bd);padding:6px 4px}.ia th{text-align:left}
+#err{display:none;background:#c62828;color:#fff;padding:10px 14px;font-size:13px}
+@media (max-width:1000px){.rep{grid-template-columns:1fr}.side{border-radius:0}.row{grid-template-columns:1fr}.main{grid-template-rows:none}}
+@media (min-width:1001px){.rep{height:100vh;max-height:920px}.c{min-height:0}}
+</style>
+</head>
+<body>
+<div id="err">Could not load the CSV files in /data. Open this page through GitHub Pages or a local server (run <code>python -m http.server</code> in this folder), not by double-clicking the file.</div>
+<div class="rep">
+<aside class="side">
+ <div class="brand">IT Asset<i> Hub</i></div>
+ <p class="tag">End User Asset Management Analytics</p>
+ <div class="sl"><label>Location</label><select id="loc"></select></div>
+ <div class="sl"><label>Asset type</label><select id="typ"></select></div>
+ <div class="sl"><label>View</label><div class="tabs" id="vw"></div></div>
+ <button class="clr" id="clr">Clear filters</button>
+ <div class="stamp" id="stamp">Loading data...</div>
+</aside>
+<main class="main">
+ <div class="kpis" id="kpis"></div>
+ <div class="flow" id="flow"></div>
+ <div class="row">
+  <div class="t"><h2><b id="h1">Avg TAT by Location</b><span>click a bar</span></h2><div class="mt" id="mt"></div><div class="c"><canvas id="c1"></canvas></div></div>
+  <div class="t"><h2><b>Avg Days per Lifecycle Stage</b></h2><div class="c"><canvas id="c2"></canvas></div></div>
+  <div class="t"><h2><b>Inventory: Idle vs In Use</b></h2><div class="c"><canvas id="c3"></canvas></div></div>
+ </div>
+ <div class="row">
+  <div class="t"><h2><b>Monthly TAT and SLA Trend</b></h2><div class="c"><canvas id="c4"></canvas></div></div>
+  <div class="t"><h2><b>Location Performance Matrix</b><span>click a row</span></h2><div id="mx"></div></div>
+  <div class="t"><h2><b>Insight to Action</b></h2><table class="ia">
+   <tr><th>Insight</th><th>Action taken</th></tr>
+   <tr><td>High idle inventory</td><td>Asset reuse policy</td></tr>
+   <tr><td>Approval delays</td><td>Automated workflows and SLA alerts</td></tr>
+   <tr><td>Aging assets, more incidents</td><td>3-year refresh cycle</td></tr>
+   <tr><td>Weak vendor performance</td><td>Benchmarking and renegotiation</td></tr></table></div>
+ </div>
+</main>
+</div>
+<script>
+// Live dashboard: reads the CSVs in /data in the browser and recalculates every visual from the filters.
+const BEFORE_M=["2025-01","2025-02","2025-03"],AFTER_M=["2025-10","2025-11","2025-12"];
+const MONTHS=Array.from({length:12},(_,i)=>`2025-${String(i+1).padStart(2,"0")}`);
+const COL={Before:"#e8743b",After:"#1e90ff"};
+const MET={tat:"Avg TAT (days)",sla:"SLA adherence (%)",csat:"CSAT (%)",reuse:"Reuse ratio (%)"};
+const F={loc:"all",type:"all",mode:"Compare",met:"tat"};
+let R=[],S=[],LOC=[];
+const parse=t=>{const[h,...ls]=t.trim().split(/\r?\n/);const k=h.split(",");
+ return ls.map(l=>{const v=l.split(","),o={};k.forEach((c,i)=>{o[c]=v[i]===""?null:isNaN(v[i])?v[i]:+v[i]});return o})};
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+const stat=(rs,k)=>{
+ if(!rs.length)return NaN;
+ if(k=="tat")return avg(rs.map(r=>r.tat_days));
+ if(k=="sla")return 100*avg(rs.map(r=>r.sla_met));
+ if(k=="reuse")return 100*avg(rs.map(r=>r.fulfilment_source=="Reuse"?1:0));
+ if(k=="csat"){const s=rs.filter(r=>r.csat_score!=null);return s.length?100*s.filter(r=>r.csat_score>=4).length/s.length:NaN}
+ if(k=="cost")return rs.reduce((a,r)=>a+r.cost_avoided_usd,0);
+ return avg(rs.map(r=>r[k]));};
+const sel=(o={})=>R.filter(r=>(o.allLoc||F.loc=="all"||r.location_id==F.loc)&&(F.type=="all"||r.asset_type==F.type)&&(!o.phase||r.phase==o.phase)&&(!o.month||r.request_month==o.month));
+const idle=(phase,loc)=>{const ms=phase=="Before"?BEFORE_M:AFTER_M,rs=S.filter(r=>ms.includes(r.snapshot_month)&&(loc=="all"||r.location_id==loc));
+ const t=rs.reduce((a,r)=>a+r.total_assets,0);return t?100*rs.reduce((a,r)=>a+r.idle_assets,0)/t:NaN};
+const value=(k,p)=>k=="idle"?idle(p,F.loc):k=="inuse"?100-idle(p,F.loc):stat(sel({phase:p}),k);
+const fmt=(k,v)=>isNaN(v)?"–":k=="tat"?v.toFixed(1)+" days":k=="cost"?"$"+Math.round(v/1000)+"K":Math.round(v)+"%";
+const dfmt=(k,d)=>k=="tat"?Math.abs(d).toFixed(1)+" days":k=="cost"?"$"+Math.round(Math.abs(d)/1000)+"K":Math.abs(Math.round(d))+" pts";
+const KP=[["Avg TAT","tat",1,"⏱"],["SLA Adherence","sla",0,"✅"],["Idle Inventory","idle",1,"📦"],["In-Use Inventory","inuse",0,"🔄"],["CSAT","csat",0,"😊"],["Reuse Ratio","reuse",0,"♻️"],["Cost Avoided","cost",0,"💰"]];
+const phases=()=>F.mode=="Compare"?["Before","After"]:[F.mode];
+const op=(c,i)=>F.loc=="all"||F.loc==LOC[i].location_id?c:c+"55";
+function kpis(){
+ const cur=F.mode=="Before"?"Before":"After";
+ document.getElementById("kpis").innerHTML=KP.map(([n,k,low,ic])=>{
+  const a=value(k,cur),b=value(k,"Before"),d=a-b,good=low?d<0:d>0,ok=!isNaN(d)&&F.mode!="Before";
+  return `<div class="k"><span class="i">${ic}</span><div class="l">${n}</div><div class="v">${fmt(k,a)}</div><small class="${ok?(good?"up":"dn"):""}">${F.mode=="Before"?"Baseline (Jan-Mar)":ok?(good?"▲ ":"▼ ")+dfmt(k,d)+" vs Before":"No data"}</small></div>`}).join("");
+}
+function flow(){
+ const st=["Request","Approval","Procurement","Inventory","Allocation","Usage","Recovery","Disposal"];
+ document.getElementById("flow").innerHTML="<b>Lifecycle:</b>&nbsp;"+st.map((s,i)=>`<span class="${F.mode!="After"&&i==1?"hot":""}">${s}</span>`).join("›")+(F.mode!="After"?'<span class="hot">Bottleneck: validation and approval</span>':"");
+}
+function matrix(){
+ const cur=F.mode=="Before"?"Before":"After",ks=["tat","sla","csat","reuse"];
+ const g={tat:v=>1-(v-1.5)/4.5,sla:v=>(v-50)/50,csat:v=>(v-60)/35,reuse:v=>v/45};
+ let h="<table><tr><th></th><th>TAT</th><th>SLA %</th><th>CSAT %</th><th>Reuse %</th></tr>";
+ [{location_id:"all",location_name:"All locations"},...LOC].forEach(l=>{
+  const rs=R.filter(r=>(l.location_id=="all"||r.location_id==l.location_id)&&(F.type=="all"||r.asset_type==F.type));
+  h+=`<tr class="m ${F.loc==l.location_id?"sel":""}" data-i="${l.location_id}"><td class="n">${l.location_name}</td>`;
+  ks.forEach(k=>{const v=stat(rs.filter(r=>r.phase==cur),k),b=stat(rs.filter(r=>r.phase=="Before"),k),f=Math.max(0,Math.min(1,g[k](v)));
+   const s=x=>isNaN(x)?"–":k=="tat"?x.toFixed(1):Math.round(x);
+   h+=`<td style="background:${isNaN(v)?"#ddd":`hsl(${Math.round(f*120)},62%,72%)`}">${F.mode=="Compare"?s(b)+"→"+s(v):s(v)}</td>`});
+  h+="</tr>"});
+ const m=document.getElementById("mx");m.innerHTML=h+"</table>";
+ m.querySelectorAll("tr.m").forEach(r=>r.onclick=()=>{const i=r.dataset.i=="all"?"all":+r.dataset.i;F.loc=F.loc==i?"all":i;update()});
+}
+Chart.defaults.font.size=11;
+const base={responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom",labels:{boxWidth:10}}}};
+const mk=(id,cfg)=>new Chart(document.getElementById(id),cfg);
+let c1,c2,c3,c4;
+function charts(){
+ const ink=getComputedStyle(document.body).color;Chart.defaults.color=ink;Chart.defaults.borderColor="rgba(128,128,128,.25)";
+ c1=mk("c1",{type:"bar",data:{labels:LOC.map(l=>l.location_name),datasets:[]},options:{...base,scales:{y:{beginAtZero:true}},
+  onClick:(e,el)=>{if(el.length){const id=LOC[el[0].index].location_id;F.loc=F.loc==id?"all":id;update()}}}});
+ c2=mk("c2",{type:"bar",data:{labels:["Validation","Approval","Procurement","Fulfilment"],datasets:[]},options:{...base,scales:{y:{beginAtZero:true,title:{display:true,text:"Avg days"}}}}});
+ c3=mk("c3",{type:"doughnut",data:{labels:["Idle","In use"],datasets:[]},options:{...base,cutout:"45%"}});
+ c4=mk("c4",{type:"line",data:{labels:MONTHS.map(m=>m.slice(5)),datasets:[]},options:{...base,scales:{y:{beginAtZero:true,title:{display:true,text:"Avg TAT (days)"}},y1:{position:"right",min:0,max:100,grid:{drawOnChartArea:false},title:{display:true,text:"SLA %"}}}}});
+}
+function ui(){
+ document.getElementById("loc").value=F.loc;document.getElementById("typ").value=F.type;
+ document.querySelectorAll("#vw button").forEach(b=>b.classList.toggle("on",b.dataset.m==F.mode));
+ document.querySelectorAll("#mt button").forEach(b=>b.classList.toggle("on",b.dataset.k==F.met));
+}
+function update(){
+ ui();kpis();flow();matrix();
+ document.getElementById("h1").textContent=MET[F.met].split(" (")[0]+" by Location";
+ const ds=phases().map(p=>({label:p,data:LOC.map(l=>stat(sel({phase:p,allLoc:true}).filter(r=>r.location_id==l.location_id),F.met)),backgroundColor:LOC.map((_,i)=>op(COL[p],i))}));
+ if(F.met=="tat")ds.push({type:"line",label:"SLA target (2 days)",data:LOC.map(()=>2),borderColor:"#1b8a3a",borderDash:[5,4],pointRadius:0});
+ c1.data.datasets=ds;c1.options.scales.y.title={display:true,text:MET[F.met]};c1.update();
+ c2.data.datasets=phases().map(p=>({label:p,backgroundColor:COL[p],data:["validation_days","approval_days","procurement_days","fulfilment_days"].map(k=>stat(sel({phase:p}),k))}));c2.update();
+ c3.data.datasets=phases().map(p=>({label:p,data:[idle(p,F.loc),100-idle(p,F.loc)],backgroundColor:p=="Before"?["#e8743b","#f3c9a8"]:["#1a237e","#1e90ff"]}));c3.update();
+ c4.data.datasets=[{label:"Avg TAT (days)",data:MONTHS.map(m=>stat(sel({month:m}),"tat")),borderColor:"#1e90ff",backgroundColor:"#1e90ff33",fill:true,tension:.3},
+  {label:"SLA %",yAxisID:"y1",data:MONTHS.map(m=>stat(sel({month:m}),"sla")),borderColor:"#e8743b",tension:.3,pointRadius:2}];c4.update();
+ document.getElementById("stamp").innerHTML=`Data as of ${R.reduce((a,r)=>r.request_date>a?r.request_date:a,"")}<br>${sel().length.toLocaleString()} requests in view<br>Source: /data CSVs (synthetic)<br>Idle % ignores the asset-type filter`;
+}
+function init(){
+ const L=document.getElementById("loc"),T=document.getElementById("typ");
+ L.innerHTML='<option value="all">All</option>'+LOC.map(l=>`<option value="${l.location_id}">${l.location_name}</option>`).join("");
+ T.innerHTML='<option value="all">All</option>'+[...new Set(R.map(r=>r.asset_type))].sort().map(t=>`<option>${t}</option>`).join("");
+ L.onchange=()=>{F.loc=L.value=="all"?"all":+L.value;update()};T.onchange=()=>{F.type=T.value;update()};
+ document.getElementById("vw").innerHTML=["Before","After","Compare"].map(m=>`<button data-m="${m}">${m}</button>`).join("");
+ document.querySelectorAll("#vw button").forEach(b=>b.onclick=()=>{F.mode=b.dataset.m;update()});
+ document.getElementById("mt").innerHTML=Object.keys(MET).map(k=>`<button data-k="${k}">${MET[k].split(" (")[0]}</button>`).join("");
+ document.querySelectorAll("#mt button").forEach(b=>b.onclick=()=>{F.met=b.dataset.k;update()});
+ document.getElementById("clr").onclick=()=>{F.loc="all";F.type="all";update()};
+ charts();update();
+}
+Promise.all(["locations","service_requests","inventory_snapshots"].map(n=>fetch(`data/${n}.csv`).then(r=>{if(!r.ok)throw new Error(n);return r.text()})))
+ .then(([l,r,s])=>{LOC=parse(l);R=parse(r);S=parse(s);init()})
+ .catch(()=>{document.getElementById("err").style.display="block";document.getElementById("stamp").textContent="No data loaded"});
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+// =====================================================================
+// IT Asset Management Analytics: Power BI DAX measures
+// Tables: service_requests, inventory_snapshots, assets, locations, Date
+// Relationships: locations[location_id] 1-* service_requests / inventory_snapshots / assets
+//                Date[Date] 1-* service_requests[request_date]
+// =====================================================================
+
+// ---------- Volume & turnaround ----------
+Total Requests = COUNTROWS ( service_requests )
+
+Avg TAT (Days) = AVERAGE ( service_requests[tat_days] )
+
+SLA Met Requests = SUM ( service_requests[sla_met] )
+
+SLA Breaches = [Total Requests] - [SLA Met Requests]
+
+SLA Adherence % = DIVIDE ( [SLA Met Requests], [Total Requests] )
+
+// ---------- Before vs After (phase column) ----------
+Avg TAT Before = CALCULATE ( [Avg TAT (Days)], service_requests[phase] = "Before" )
+Avg TAT After  = CALCULATE ( [Avg TAT (Days)], service_requests[phase] = "After" )
+TAT Improvement % = DIVIDE ( [Avg TAT Before] - [Avg TAT After], [Avg TAT Before] )
+
+SLA Before % = CALCULATE ( [SLA Adherence %], service_requests[phase] = "Before" )
+SLA After %  = CALCULATE ( [SLA Adherence %], service_requests[phase] = "After" )
+SLA Change (pts) = ( [SLA After %] - [SLA Before %] ) * 100
+
+// ---------- Stage analysis (bottleneck) ----------
+Avg Validation Days = AVERAGE ( service_requests[validation_days] )
+Avg Approval Days   = AVERAGE ( service_requests[approval_days] )
+% Time in Validation + Approval =
+DIVIDE ( [Avg Validation Days] + [Avg Approval Days], [Avg TAT (Days)] )
+
+// ---------- Inventory ----------
+Total Assets (Latest) =
+CALCULATE ( SUM ( inventory_snapshots[total_assets] ),
+            LASTDATE ( inventory_snapshots[snapshot_date] ) )   -- add a snapshot_date column (first day of snapshot_month) in Power Query
+
+Idle Inventory % = DIVIDE ( SUM ( inventory_snapshots[idle_assets] ), SUM ( inventory_snapshots[total_assets] ) )
+
+Asset Utilization % = 1 - [Idle Inventory %]
+
+// ---------- Reuse & cost ----------
+Reused Devices = CALCULATE ( [Total Requests], service_requests[fulfilment_source] = "Reuse" )
+
+Reuse Ratio % = DIVIDE ( [Reused Devices], [Total Requests] )
+
+Cost Avoidance (USD) = SUM ( service_requests[cost_avoided_usd] )
+
+// ---------- Experience ----------
+Survey Responses = COUNTROWS ( FILTER ( service_requests, NOT ISBLANK ( service_requests[csat_score] ) ) )
+
+CSAT % =
+DIVIDE ( CALCULATE ( COUNTROWS ( service_requests ), service_requests[csat_score] >= 4 ), [Survey Responses] )
+
+// ---------- Asset health ----------
+Incidents per 100 Assets = DIVIDE ( SUM ( assets[incidents_12m] ), COUNTROWS ( assets ) ) * 100
+
+Assets Due for Refresh = CALCULATE ( COUNTROWS ( assets ), assets[refresh_due] = 1, assets[status] <> "Disposed" )
+
+// ---------- OPTIONAL derived metrics (proposed definitions: adapt to your org) ----------
+// Asset Productivity Score: utilization weighted by incident-free share of the fleet (0-100)
+Asset Productivity Score =
+[Asset Utilization %] * ( 1 - DIVIDE ( SUM ( assets[incidents_12m] ), COUNTROWS ( assets ) ) ) * 100
+
+// Lifecycle Efficiency Index: average of SLA adherence, utilization and reuse ratio (0-100)
+Lifecycle Efficiency Index = AVERAGE ( { [SLA Adherence %], [Asset Utilization %], [Reuse Ratio %] } ) * 100
+
+// ---------- Dynamic titles / KPI card helpers ----------
+Page Title = "IT Asset Management | " & IF ( ISFILTERED ( locations[location_name] ), SELECTEDVALUE ( locations[location_name] ), "All Locations" )
+
+Last Refreshed = "Data as of " & FORMAT ( MAX ( service_requests[request_date] ), "dd mmm yyyy" )
