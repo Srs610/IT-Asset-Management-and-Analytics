@@ -5,7 +5,7 @@ Interactive analytics for **end-user IT asset management**: lifecycle visibility
 > **Note:** all data in `data/` is **synthetic**, generated to approximate the case study outcomes. It is not real company data.
 
 ## Live dashboard
-**[Open the live dashboard](https://srs610.github.io/IT-Asset-Management-and-Analytics/)** — no download needed, it opens in your browser. It reads the CSVs in `data/` in the browser and recalculates every visual from the filters (location, asset type, Before / After / Compare).
+**[Open the live dashboard](file:///Users/srishtishimpi/Downloads/IT%20Asset%20Management%20Dashboard%20(Version%201).html)** — no download needed, it opens in your browser. It reads the CSVs in `data/` in the browser and recalculates every visual from the filters (location, asset type, Before / After / Compare).
 
 To run it locally: `python -m http.server`, then open http://localhost:8000.
 
